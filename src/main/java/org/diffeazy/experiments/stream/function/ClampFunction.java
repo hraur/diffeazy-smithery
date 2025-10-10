@@ -1,18 +1,25 @@
 package org.diffeazy.experiments.stream.function;
 
-import java.util.function.Function;
+import java.util.function.UnaryOperator;
 
-public class ClampFunction {
+public class ClampFunction<T extends Comparable<T>> implements UnaryOperator<T> {
 
-    public static <T extends Comparable<T>> Function<? super T, ? extends T> clamp(T lower, T upper) {
-        return entry -> {
-            if (lower.compareTo(entry) > 0) {
-                return lower;
-            }
-            if (upper.compareTo(entry) < 0) {
-                return upper;
-            }
-            return entry;
-        };
+    private T lower;
+    private T upper;
+
+    public ClampFunction(T lower, T upper) {
+        this.lower = lower;
+        this.upper = upper;
+    }
+
+    @Override
+    public T apply(T t) {
+        if (lower.compareTo(t) > 0) {
+            return lower;
+        }
+        if (upper.compareTo(t) < 0) {
+            return upper;
+        }
+        return t;
     }
 }

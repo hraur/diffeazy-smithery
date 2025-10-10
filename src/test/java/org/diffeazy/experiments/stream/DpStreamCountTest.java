@@ -28,7 +28,8 @@ public class DpStreamCountTest {
                 .build();
 
         double count = DpStream.of(budget, VISITS)
-                .count(0.5);
+                .count(0.5)
+                .getValue();
 
         assertThrows(DifferentialPrivacyExceedingBudgetException.class,
                 () -> DpStream.of(budget, VISITS).count(0.6));
@@ -47,7 +48,7 @@ public class DpStreamCountTest {
         int n = 10_000;
 
         for (int i = 0; i < n; i++) {
-            countSum = countSum + DpStream.of(budget, VISITS).count(1);
+            countSum = countSum + DpStream.of(budget, VISITS).count(1).getValue();
         }
 
         double count = countSum / n;

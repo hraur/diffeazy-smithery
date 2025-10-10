@@ -1,8 +1,10 @@
 package org.diffeazy.experiments.stream;
 
+import org.diffeazy.experiments.result.DpResult;
 import org.diffeazy.experiments.mechanism.LaplacianMechanism;
+import org.diffeazy.experiments.mechanism.MechanismType;
 import org.diffeazy.experiments.policy.DifferentialPrivacyBudget;
-import org.diffeazy.experiments.stream.function.ClipFunction;
+import org.diffeazy.experiments.stream.function.ClipPredicate;
 
 import java.util.Objects;
 import java.util.function.Function;
@@ -33,13 +35,17 @@ public class DpStream<T> {
     }
 
     public <R extends Comparable<R>> DpStream<T> clip(Function<? super T, ? extends R> mapper, Comparable<R> lower, Comparable<R> upper) {
-        return of(budget, stream.filter(ClipFunction.clip(mapper, lower, upper)));
+        return of(budget, stream.filter(new ClipPredicate<>(mapper, lower, upper)));
     }
 
-    public long count(double epsilon) {
+    public DpResult<Long> count(double epsilon) {
         getBudget().spend(epsilon);
-        long n = stream.count();
-        return (long) (n + laplacianMechanism.get(1, epsilon));
+        long n = (long) (stream.count() + laplacianMechanism.get(1, epsilon));
+        return new DpResult.Builder<Long>()
+                .withValue(n)
+                .withMechanismType(MechanismType.LAPLACIAN)
+                .withEpsilon(epsilon)
+                .build();
     }
 
     protected DifferentialPrivacyBudget getBudget() {

@@ -31,7 +31,8 @@ public class DpDoubleStreamSumTest {
 
         double sum = DpStream.of(budget, VISITS)
                 .mapToDouble(x -> 1.0 * x.getTimestamp())
-                .sum(0.5);
+                .sum(0.5)
+                .getValue();
 
         assertThrows(DifferentialPrivacyExceedingBudgetException.class,
                 () -> DpStream.of(budget, VISITS)
@@ -55,7 +56,8 @@ public class DpDoubleStreamSumTest {
             totalSum = totalSum + DpStream.of(budget, VISITS)
                     .mapToDouble(x -> 1.0 * x.getTimestamp())
                     .clip(Function.identity(), 2.0, 6.0)
-                    .sum(1);
+                    .sum(1)
+                    .getValue();
         }
         double sum = totalSum / n;
 
@@ -77,7 +79,8 @@ public class DpDoubleStreamSumTest {
         for (int i = 0; i < n; i++) {
             totalSum = totalSum + DpStream.of(budget, VISITS)
                     .mapToDouble(x -> 1.0 * x.getTimestamp())
-                    .sum(1, 2.0, 6.0);
+                    .sum(1, 2.0, 6.0)
+                    .getValue();
         }
         double sum = totalSum / n;
 
