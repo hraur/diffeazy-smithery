@@ -5,16 +5,14 @@ import org.diffeazy.experiments.mechanism.MechanismType;
 import org.diffeazy.experiments.policy.DifferentialPrivacyBudget;
 import org.diffeazy.experiments.result.DpResult;
 import org.diffeazy.experiments.stream.function.ClampFunction;
-import org.diffeazy.experiments.stream.function.ClipPredicate;
 
 import java.util.function.Function;
 import java.util.stream.Stream;
 
-public class DpDoubleStream extends DpStream<Double> {
+public class DpDoubleStream extends AbstractDpStream<Double, DpDoubleStream> {
 
-    @Override
-    public <R extends Comparable<R>> DpDoubleStream clip(Function<? super Double, ? extends R> mapper, Comparable<R> lower, Comparable<R> upper) {
-        return ofDoubleStream(getBudget(), getStream().filter(new ClipPredicate<>(mapper, lower, upper)));
+    public <T> DpStream<T> mapToObj(Function<? super Double, ? extends T> mapper) {
+        return DpStream.of(getBudget(), getStream().map(mapper));
     }
 
     public DpResult<Double> sum(double epsilon, double low, double upper) {
@@ -55,14 +53,19 @@ public class DpDoubleStream extends DpStream<Double> {
     }
 
     protected DpDoubleStream clamp(double lower, double upper) {
-        return ofDoubleStream(getBudget(), getStream().map(new ClampFunction<>(lower, upper)));
+        return of(getBudget(), getStream().map(new ClampFunction<>(lower, upper)));
+    }
+
+    @Override
+    protected DpDoubleStream newInstance(DifferentialPrivacyBudget budget, Stream<Double> stream) {
+        return of(budget, stream);
     }
 
     public static DpDoubleStream of(DifferentialPrivacyBudget budget, Double... values) {
-        return ofDoubleStream(budget, Stream.of(values));
+        return of(budget, Stream.of(values));
     }
 
-    public static DpDoubleStream ofDoubleStream(DifferentialPrivacyBudget budget, Stream<Double> stream) {
+    public static DpDoubleStream of(DifferentialPrivacyBudget budget, Stream<Double> stream) {
         DpDoubleStream doubleStream = new DpDoubleStream();
         doubleStream.setDifferentialPrivacyBudget(budget);
         doubleStream.setStream(stream);
