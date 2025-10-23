@@ -1,8 +1,13 @@
 package org.diffeazy.experiments.stream;
 
+import org.diffeazy.experiments.aggregator.Counter;
 import org.diffeazy.experiments.exception.DifferentialPrivacyExceedingBudgetException;
+import org.diffeazy.experiments.mechanism.MechanismType;
 import org.diffeazy.experiments.policy.DifferentialPrivacyBudget;
+import org.diffeazy.experiments.preprocessor.Clipper;
+import org.diffeazy.experiments.result.DpResult;
 import org.diffeazy.experiments.sampledata.Visit;
+import org.diffeazy.experiments.stream.wrapper.java.JavaStream;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -19,40 +24,44 @@ public class DpStreamCountTest {
             new Visit("away", 9)};
 
     @Test
-    public void testCountBudgetExceeded() {
-        DifferentialPrivacyBudget budget = new DifferentialPrivacyBudget.Builder()
-                .withEpsilonCapacity(1.0)
-                .withDeltaCapacity(1.0)
-                .withAvailableEpsilon(1.0)
-                .withAvailableDelta(1.0)
-                .build();
-
-        double count = DpStream.of(budget, VISITS)
-                .count(0.5)
-                .getValue();
-
-        assertThrows(DifferentialPrivacyExceedingBudgetException.class,
-                () -> DpStream.of(budget, VISITS).count(0.6));
+    public void testEmptyCount() {
+        DpResult<Long> noisyCount = DpStream.of(new DifferentialPrivacyBudget(100, 100), JavaStream.of())
+                .aggregate(new Counter<>(100));
+        assertEquals(100, noisyCount.getEpsilon());
+        assertEquals(0, noisyCount.getDelta());
+        assertEquals(MechanismType.LAPLACIAN, noisyCount.getMechanismType());
+        assertEquals(.0, noisyCount.getValue(), 1);
     }
 
     @Test
-    public void testCountLargeBudget() {
-        DifferentialPrivacyBudget budget = new DifferentialPrivacyBudget.Builder()
-                .withEpsilonCapacity(100_000.0)
-                .withDeltaCapacity(1.0)
-                .withAvailableEpsilon(100_000.0)
-                .withAvailableDelta(1.0)
-                .build();
+    public void testCount() {
+        DpResult<Long> noisyCount = DpStream.of(new DifferentialPrivacyBudget(100, 100), JavaStream.of(VISITS))
+                .aggregate(new Counter<>(100));
+        assertEquals(100, noisyCount.getEpsilon());
+        assertEquals(0, noisyCount.getDelta());
+        assertEquals(MechanismType.LAPLACIAN, noisyCount.getMechanismType());
+        assertEquals(6.0, noisyCount.getValue(), 1);
+    }
 
-        double countSum = 0;
-        int n = 10_000;
+    @Test
+    public void testCountAfterClipping() {
+        DpResult<Long> noisyCount = DpStream.of(new DifferentialPrivacyBudget(100, 100), JavaStream.of(VISITS))
+                .preprocess(new Clipper<>(visit -> visit.getUrl().length(), 3, 7))
+                .aggregate(new Counter<>(100));
+        assertEquals(100, noisyCount.getEpsilon());
+        assertEquals(0, noisyCount.getDelta());
+        assertEquals(MechanismType.LAPLACIAN, noisyCount.getMechanismType());
+        assertEquals(2.0, noisyCount.getValue(), 1);
+    }
 
-        for (int i = 0; i < n; i++) {
-            countSum = countSum + DpStream.of(budget, VISITS).count(1).getValue();
-        }
+    @Test
+    public void testCountBudgetExceeded() {
+        DifferentialPrivacyBudget budget = new DifferentialPrivacyBudget(100, 100);
 
-        double count = countSum / n;
+        DpStream.of(budget, JavaStream.of(VISITS)).aggregate(new Counter<>(70));
 
-        assertEquals(VISITS.length, count, 1);
+        assertThrows(DifferentialPrivacyExceedingBudgetException.class, () -> {
+            DpStream.of(budget, JavaStream.of(VISITS)).aggregate(new Counter<>(70));
+        });
     }
 }

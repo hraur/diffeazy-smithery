@@ -1,46 +1,34 @@
 package org.diffeazy.experiments.stream;
 
-import org.diffeazy.experiments.mechanism.LaplacianMechanism;
-import org.diffeazy.experiments.mechanism.MechanismType;
+import org.diffeazy.experiments.aggregator.Counter;
+import org.diffeazy.experiments.aggregator.DpAggregator;
 import org.diffeazy.experiments.policy.DifferentialPrivacyBudget;
+import org.diffeazy.experiments.preprocessor.DpPreprocessor;
 import org.diffeazy.experiments.result.DpResult;
-import org.diffeazy.experiments.stream.function.ClipPredicate;
+import org.diffeazy.experiments.stream.wrapper.StreamWrapper;
 
 import java.util.Objects;
-import java.util.function.Function;
-import java.util.function.Predicate;
-import java.util.stream.Collector;
-import java.util.stream.Stream;
 
 public abstract class AbstractDpStream<T, SELF extends AbstractDpStream> {
 
-    private final LaplacianMechanism laplacianMechanism = new LaplacianMechanism();
-    private Stream<T> stream;
+    private StreamWrapper<T> stream;
     private DifferentialPrivacyBudget budget;
 
-    public SELF filter(Predicate<? super T> predicate) {
-        return newInstance(getBudget(), getStream().filter(predicate));
+    public SELF preprocess(DpPreprocessor<T, T> preprocessor) {
+        return newInstance(getBudget(), getStream().map(preprocessor.getMapper()).filter(Objects::nonNull));
     }
 
-    public <R extends Comparable<R>> SELF clip(Function<? super T, ? extends R> mapper, Comparable<R> lower, Comparable<R> upper) {
-        return newInstance(getBudget(), getStream().filter(new ClipPredicate<>(mapper, lower, upper)));
-    }
-
-    public <R, A> R collect(Collector<? super T, A, R> collector) {
-        return getStream().collect(collector);
+    public <R> DpResult<R> aggregate(DpAggregator<T, R> aggregator) {
+        getBudget().spend(aggregator.getEpsilon());
+        getStream().forEach(aggregator::aggregate);
+        return aggregator.get();
     }
 
     public DpResult<Long> count(double epsilon) {
-        getBudget().spend(epsilon);
-        long n = (long) (getStream().count() + laplacianMechanism.get(1, epsilon));
-        return new DpResult.Builder<Long>()
-                .withValue(n)
-                .withMechanismType(MechanismType.LAPLACIAN)
-                .withEpsilon(epsilon)
-                .build();
+        return aggregate(new Counter<>(epsilon));
     }
 
-    protected abstract SELF newInstance(DifferentialPrivacyBudget budget, Stream<T> stream);
+    protected abstract SELF newInstance(DifferentialPrivacyBudget budget, StreamWrapper<T> stream);
 
     protected DifferentialPrivacyBudget getBudget() {
         return this.budget;
@@ -51,15 +39,11 @@ public abstract class AbstractDpStream<T, SELF extends AbstractDpStream> {
         this.budget = budget;
     }
 
-    protected Stream<T> getStream() {
+    protected StreamWrapper<T> getStream() {
         return this.stream;
     }
 
-    protected void setStream(Stream<T> stream) {
+    protected void setStream(StreamWrapper<T> stream) {
         this.stream = stream;
-    }
-
-    protected LaplacianMechanism getLaplacianMechanism() {
-        return this.laplacianMechanism;
     }
 }

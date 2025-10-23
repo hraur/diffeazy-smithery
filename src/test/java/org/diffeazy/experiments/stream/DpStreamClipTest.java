@@ -1,25 +1,17 @@
 package org.diffeazy.experiments.stream;
 
 import org.diffeazy.experiments.policy.DifferentialPrivacyBudget;
+import org.diffeazy.experiments.preprocessor.Clipper;
 import org.diffeazy.experiments.sampledata.Visit;
+import org.diffeazy.experiments.stream.wrapper.java.JavaStream;
 import org.junit.jupiter.api.Test;
-
-import java.util.List;
-import java.util.stream.Collectors;
-import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 
 public class DpStreamClipTest {
 
-    private static final DifferentialPrivacyBudget BUDGET = new DifferentialPrivacyBudget.Builder()
-            .withEpsilonCapacity(1.0)
-            .withDeltaCapacity(1.0)
-            .withAvailableEpsilon(1.0)
-            .withAvailableDelta(1.0)
-            .build();
+    private static final DifferentialPrivacyBudget BUDGET = new DifferentialPrivacyBudget(1, 1);
     private static final Visit[] VISITS = new Visit[] {
             new Visit("a", 1),
             new Visit("c", 3),
@@ -30,43 +22,47 @@ public class DpStreamClipTest {
 
     @Test
     public void testNullBudget() {
-        assertThrows(NullPointerException.class, () -> DpStream.of(null, Stream.of()));
+        assertThrows(NullPointerException.class, () -> DpStream.of(null, JavaStream.of()));
     }
 
     @Test
     public void testInvalidClippingInterval() {
-        List<Visit> visits = DpStream.of(BUDGET, VISITS)
-                .clip(Visit::getTimestamp, 4, 2)
-                .collect(Collectors.toList());
+        long len = DpStream.of(BUDGET, JavaStream.of(VISITS))
+                .preprocess(new Clipper<>(Visit::getTimestamp, 4, 2))
+                .getStream()
+                .count();
 
-        assertTrue(visits.isEmpty());
+        assertEquals(0, len);
     }
 
     @Test
     public void testValidClippingInterval() {
-        List<Visit> visits = DpStream.of(BUDGET, VISITS)
-                .clip(Visit::getTimestamp, 2, 4)
-                .collect(Collectors.toList());
+        long len = DpStream.of(BUDGET, JavaStream.of(VISITS))
+                .preprocess(new Clipper<>(Visit::getTimestamp, 2, 4))
+                .getStream()
+                .count();
 
-        assertEquals(2, visits.size());
+        assertEquals(2, len);
     }
 
     @Test
     public void testValidClippingIntervalNoMatch() {
-        List<Visit> visits = DpStream.of(BUDGET, VISITS)
-                .clip(Visit::getTimestamp, 101, 103)
-                .collect(Collectors.toList());
+        long len = DpStream.of(BUDGET, JavaStream.of(VISITS))
+                .preprocess(new Clipper<>(Visit::getTimestamp, 101, 103))
+                .getStream()
+                .count();
 
-        assertEquals(0, visits.size());
+        assertEquals(0, len);
     }
 
     @Test
     public void testClipAfterMapping() {
-        List<Visit> visits = DpStream.of(BUDGET, VISITS)
+        long len = DpStream.of(BUDGET, JavaStream.of(VISITS))
                 .map(visit -> new Visit(visit.getUrl(), visit.getTimestamp() * 2 + 4))
-                .clip(Visit::getTimestamp, 9, 15)
-                .collect(Collectors.toList());
+                .preprocess(new Clipper<>(Visit::getTimestamp, 9, 15))
+                .getStream()
+                .count();
 
-        assertEquals(2, visits.size());
+        assertEquals(2, len);
     }
 }
